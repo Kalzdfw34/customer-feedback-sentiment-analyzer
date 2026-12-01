@@ -1,0 +1,19 @@
+# Secrets: never upload
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# App-generated data (customer feedback)
+data/feedback_log.csv
+
+# VS Code
+.vscode/
+
+# Large data and models (too big for GitHub)
+data/raw/
+data/processed/
+models/word2vec.model
+*.npy

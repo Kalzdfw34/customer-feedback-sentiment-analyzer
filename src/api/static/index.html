@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Feedback Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EDF0F4; --surface:#FFFFFF; --ink:#16213A; --muted:#5C6780; --line:#D6DCE6;
+  --pos:#1B8A6B; --pos-bg:#E3F4EE;
+  --neu:#B7791F; --neu-bg:#FBF1DC;
+  --neg:#C4352B; --neg-bg:#FBE6E3;
+  --accent:#16213A;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0F1524; --surface:#18203A; --ink:#EAEFF8; --muted:#9AA6C0; --line:#2B3555;
+    --pos:#4CC9A3; --pos-bg:#12332B; --neu:#E5B04F; --neu-bg:#392D12; --neg:#FF7A6E; --neg-bg:#3D1A1A; --accent:#EAEFF8;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:clamp(1.9rem,4vw,2.8rem);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0 0 8px}
+.lede{color:var(--muted);margin:0 0 32px;max-width:56ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px}
+label{display:block;font-weight:700;font-size:.9rem;margin:0 0 6px}
+.opt{font-weight:500;color:var(--muted)}
+textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+textarea{min-height:150px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 35%,transparent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+@media (max-width:520px){.row{grid-template-columns:1fr}}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:12px}
+.count{color:var(--muted);font-size:.85rem}
+button{font:inherit;font-weight:700;background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
+button:disabled{opacity:.55;cursor:progress}
+.result{display:flex;flex-direction:column;gap:18px;min-height:100%}
+.empty{color:var(--muted);margin:auto 0}
+.verdict{border-radius:12px;padding:20px}
+.verdict.positive{background:var(--pos-bg);color:var(--pos)}
+.verdict.neutral{background:var(--neu-bg);color:var(--neu)}
+.verdict.negative{background:var(--neg-bg);color:var(--neg)}
+.verdict .word{font-size:2.3rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;text-transform:capitalize}
+.verdict .sub{font-weight:600;font-size:.95rem;margin-top:4px}
+.meter{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line)}
+.meter span{display:block;transition:width .5s ease}
+.m-neg{background:var(--neg)}.m-neu{background:var(--neu)}.m-pos{background:var(--pos)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem;margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.note{font-size:.92rem;padding:12px 14px;border-radius:10px;border:1px solid var(--line)}
+.note.ok{border-color:var(--neg)}
+.err{color:var(--neg);font-weight:600;margin-top:12px}
+.history{margin-top:20px}
+.history h2{font-size:1.15rem;margin:0 0 14px}
+.tally{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border-radius:999px;padding:4px 12px;font-weight:700;font-size:.85rem}
+.chip.positive{background:var(--pos-bg);color:var(--pos)}
+.chip.neutral{background:var(--neu-bg);color:var(--neu)}
+.chip.negative{background:var(--neg-bg);color:var(--neg)}
+.item{display:grid;grid-template-columns:96px 1fr auto;gap:14px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.item .when{color:var(--muted);font-size:.85rem}
+.item .text{overflow-wrap:anywhere}
+.item .who{color:var(--muted);font-size:.85rem}
+@media (max-width:600px){.item{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.meter span{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>What are customers telling you?</h1>
+  <p class="lede">Paste a customer’s feedback to see how it reads. Negative feedback is sent straight to the owner on Telegram.</p>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="formTitle">
+      <form id="form">
+        <label id="formTitle" for="feedback">Customer feedback</label>
+        <textarea id="feedback" maxlength="2000" required placeholder="The delivery was two days late and nobody answered my calls."></textarea>
+        <div class="row">
+          <div><label for="name">Customer name <span class="opt">(optional)</span></label><input id="name" maxlength="80" autocomplete="off"></div>
+          <div><label for="contact">Phone or email <span class="opt">(optional)</span></label><input id="contact" maxlength="120" autocomplete="off"></div>
+        </div>
+        <div class="foot">
+          <span class="count" id="count">0 / 2000</span>
+          <button id="go" type="submit">Analyze feedback</button>
+        </div>
+        <div class="err" id="err" role="alert"></div>
+      </form>
+    </section>
+
+    <section class="panel result" aria-live="polite" id="result">
+      <p class="empty">The sentiment and confidence will appear here after you analyze a piece of feedback.</p>
+    </section>
+  </div>
+
+  <section class="panel history" aria-labelledby="hTitle">
+    <h2 id="hTitle">Recent feedback</h2>
+    <div class="tally" id="tally"></div>
+    <div id="list"><p class="count">Nothing yet. Analyzed feedback will be listed here.</p></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const pct = n => Math.round(n * 100);
+
+$("feedback").addEventListener("input", e => $("count").textContent = e.target.value.length + " / 2000");
+
+function alertText(a){
+  if (a === "sent") return ["ok", "The owner was notified on Telegram."];
+  if (a === "failed") return ["", "This is negative feedback, but the Telegram message did not go through. Check the server console."];
+  if (a === "not_configured") return ["", "This is negative feedback, but Telegram is not set up yet. Add the bot token and chat ID to the .env file."];
+  return null;
+}
+
+function render(r){
+  const box = $("result");
+  box.innerHTML = "";
+  const v = document.createElement("div");
+  v.className = "verdict " + r.sentiment;
+  v.innerHTML = '<div class="word"></div><div class="sub"></div>';
+  v.querySelector(".word").textContent = r.sentiment;
+  v.querySelector(".sub").textContent = pct(r.confidence) + "% confident";
+  box.appendChild(v);
+
+  const meterWrap = document.createElement("div");
+  meterWrap.innerHTML =
+    '<div class="meter" role="img" aria-label="Score split between negative, neutral and positive">' +
+    '<span class="m-neg"></span><span class="m-neu"></span><span class="m-pos"></span></div>' +
+    '<div class="legend"></div>';
+  const [neg, neu, pos] = meterWrap.querySelectorAll(".meter span");
+  neg.style.width = pct(r.scores.negative) + "%";
+  neu.style.width = pct(r.scores.neutral) + "%";
+  pos.style.width = pct(r.scores.positive) + "%";
+  [["m-neg","Negative",r.scores.negative],["m-neu","Neutral",r.scores.neutral],["m-pos","Positive",r.scores.positive]]
+    .forEach(([c,l,s]) => {
+      const d = document.createElement("span");
+      d.innerHTML = '<i class="' + c + '"></i>';
+      d.append(l + " " + pct(s) + "%");
+      meterWrap.querySelector(".legend").appendChild(d);
+    });
+  box.appendChild(meterWrap);
+
+  const a = alertText(r.alert);
+  if (a){ const n = document.createElement("div"); n.className = "note " + a[0]; n.textContent = a[1]; box.appendChild(n); }
+}
+
+async function loadRecent(){
+  const rows = await (await fetch("/api/recent")).json();
+  const list = $("list"), tally = $("tally");
+  list.innerHTML = ""; tally.innerHTML = "";
+  if (!rows.length){ list.innerHTML = '<p class="count">Nothing yet. Analyzed feedback will be listed here.</p>'; return; }
+  const counts = {negative:0, neutral:0, positive:0};
+  rows.forEach(r => counts[r.sentiment] = (counts[r.sentiment] || 0) + 1);
+  Object.entries(counts).forEach(([k,n]) => {
+    const c = document.createElement("span"); c.className = "chip " + k; c.textContent = n + " " + k; tally.appendChild(c);
+  });
+  rows.forEach(r => {
+    const el = document.createElement("div"); el.className = "item";
+    const when = document.createElement("div"); when.className = "when";
+    when.textContent = new Date(r.time).toLocaleString([], {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+    const mid = document.createElement("div");
+    const t = document.createElement("div"); t.className = "text"; t.textContent = r.feedback;
+    const w = document.createElement("div"); w.className = "who";
+    w.textContent = [r.name, r.contact].filter(Boolean).join(" · ") || "Anonymous";
+    mid.append(t, w);
+    const chip = document.createElement("span"); chip.className = "chip " + r.sentiment; chip.textContent = r.sentiment;
+    el.append(when, mid, chip); list.appendChild(el);
+  });
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const btn = $("go"); btn.disabled = true; btn.textContent = "Analyzing…";
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        feedback: $("feedback").value.trim(),
+        name: $("name").value.trim() || null,
+        contact: $("contact").value.trim() || null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Enter at least 3 characters of feedback.");
+    render(data);
+    $("form").reset(); $("count").textContent = "0 / 2000";
+    loadRecent();
+  } catch (err) {
+    $("err").textContent = err.message || "Could not reach the server. Is it still running?";
+  } finally {
+    btn.disabled = false; btn.textContent = "Analyze feedback";
+  }
+});
+loadRecent();
+</script>
+</body>
+</html>
